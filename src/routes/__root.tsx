@@ -1,23 +1,8 @@
-import {
-	HeadContent,
-	Scripts,
-	createRootRouteWithContext,
-} from "@tanstack/react-router";
+import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
 
-import type { QueryClient } from "@tanstack/react-query";
-
-import type { TRPCRouter } from "@/integrations/trpc/router";
-import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
-
-interface MyRouterContext {
-	queryClient: QueryClient;
-
-	trpc: TRPCOptionsProxy<TRPCRouter>;
-}
-
-export const Route = createRootRouteWithContext<MyRouterContext>()({
+export const Route = createRootRoute({
 	head: () => ({
 		meta: [
 			{
@@ -30,11 +15,29 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			{
 				title: "Emoji Garden - Collaborative Emoji Canvas",
 			},
+			{
+				name: "description",
+				content:
+					"A collaborative real-time emoji canvas where you can place emojis and see others' placements live",
+			},
+			{
+				name: "theme-color",
+				content: "#ebeaea",
+			},
 		],
 		links: [
 			{
 				rel: "stylesheet",
 				href: appCss,
+			},
+			{
+				rel: "icon",
+				type: "image/svg+xml",
+				href: "/favicon.svg",
+			},
+			{
+				rel: "manifest",
+				href: "/manifest.json",
 			},
 		],
 	}),

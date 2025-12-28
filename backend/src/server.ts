@@ -5,7 +5,6 @@ import { initRedis, closeRedis } from "./redis/client";
 import { initializeCanvas } from "./services/canvas";
 import { trpcRouter } from "./trpc/router";
 import { wsManager } from "./websocket/manager";
-import type { WebSocket } from "ws";
 
 const PORT = parseInt(process.env.PORT || "3001", 10);
 
@@ -74,10 +73,8 @@ async function startServer() {
 	});
 
 	// WebSocket endpoint
-	fastify.get("/ws", { websocket: true }, async (socket: WebSocket) => {
-		const userId = new URL(
-			`http://localhost${socket.url || ""}`,
-		).searchParams.get("userId");
+	fastify.get("/ws", { websocket: true }, async (socket, request) => {
+		const userId = (request.query as Record<string, string>).userId;
 
 		if (!userId) {
 			socket.close(1008, "Missing userId");
@@ -86,9 +83,9 @@ async function startServer() {
 
 		wsManager.addClient(userId, socket);
 
-		socket.on("message", (data: string) => {
+		socket.on("message", (data: Buffer) => {
 			try {
-				const message = JSON.parse(data);
+				const message = JSON.parse(data.toString());
 				console.log(`Message from ${userId}:`, message);
 				// Handle incoming messages if needed
 			} catch (err) {
@@ -104,6 +101,8 @@ async function startServer() {
 			console.error(`WebSocket error for ${userId}:`, err);
 			wsManager.removeClient(userId);
 		});
+
+		console.log(`WebSocket client connected: ${userId}`);
 	});
 
 	// Health check

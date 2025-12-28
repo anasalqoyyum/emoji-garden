@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 
 const CANVAS_SIZE = 1000; // 1000x1000 grid
+const CANVAS_DISPLAY_SIZE = 1000; // Display at 1000x1000px
 const COOLDOWN_SECONDS = 300;
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
@@ -41,19 +42,22 @@ export function EmojiCanvas() {
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 
-		// Clear canvas with white background
-		ctx.fillStyle = "#ffffff";
+		// Clear canvas with light gray background
+		ctx.fillStyle = "#ebeaea";
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 
 		// Draw subtle grid lines every 100 cells
-		ctx.strokeStyle = "#e0e0e0";
+		ctx.strokeStyle = "#d0d0d0";
 		ctx.lineWidth = 1;
+
 		for (let i = 0; i <= CANVAS_SIZE; i += 100) {
+			// Vertical lines
 			ctx.beginPath();
 			ctx.moveTo(i, 0);
 			ctx.lineTo(i, canvas.height);
 			ctx.stroke();
 
+			// Horizontal lines
 			ctx.beginPath();
 			ctx.moveTo(0, i);
 			ctx.lineTo(canvas.width, i);
@@ -71,15 +75,14 @@ export function EmojiCanvas() {
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 
-		// Draw emojis - each emoji occupies 1 cell (1px)
-		// We'll scale the font to be visible
-		ctx.font = "10px Arial";
+		// Draw emojis - larger font for visibility
+		ctx.font = "12px Arial";
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
 
 		for (const [key, emoji] of pixelsRef.current.entries()) {
 			const [x, y] = key.split(":").map(Number);
-			// Draw emoji at the exact pixel position
+			// Draw emoji at pixel position
 			ctx.fillText(emoji, x + 0.5, y + 0.5);
 		}
 	}, [drawBackground]);
@@ -107,7 +110,6 @@ export function EmojiCanvas() {
 	const setupWebSocket = useCallback(
 		(uid: string) => {
 			const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-			// Connect to backend on port 3001
 			const wsUrl = `${protocol}//localhost:3001/ws?userId=${encodeURIComponent(uid)}`;
 
 			console.log("Connecting to WebSocket:", wsUrl);
@@ -182,10 +184,8 @@ export function EmojiCanvas() {
 				console.log("Place emoji response:", result);
 
 				if (result.success && result.pixel) {
-					pixelsRef.current.set(
-						`${result.pixel.x}:${result.pixel.y}`,
-						result.pixel.emoji,
-					);
+					const pixel = result.pixel;
+					pixelsRef.current.set(`${pixel.x}:${pixel.y}`, pixel.emoji);
 					drawPixels();
 
 					// Set cooldown
@@ -202,7 +202,7 @@ export function EmojiCanvas() {
 				console.error("Failed to place emoji:", err);
 			}
 		},
-		[userId, selectedEmoji, drawPixels, startCooldownTimer],
+		[userId, selectedEmoji, startCooldownTimer, drawPixels],
 	);
 
 	// Generate user ID and initialize
@@ -294,7 +294,7 @@ export function EmojiCanvas() {
 			}
 
 			const rect = canvasRef.current.getBoundingClientRect();
-			// Calculate exact pixel position in the 1000x1000 grid
+			// Calculate grid cell position
 			const x = Math.floor(
 				((e.clientX - rect.left) / rect.width) * CANVAS_SIZE,
 			);
@@ -343,16 +343,16 @@ export function EmojiCanvas() {
 
 	if (isLoading) {
 		return (
-			<div className="w-full h-screen flex items-center justify-center bg-[#f0e68c]">
+			<div className="w-full h-screen flex items-center justify-center bg-[#ebeaea]">
 				<div className="text-xl text-gray-800">Loading...</div>
 			</div>
 		);
 	}
 
 	return (
-		<div className="w-full h-screen flex flex-col bg-[#f0e68c]">
+		<div className="w-full min-h-screen flex flex-col bg-[#ebeaea]">
 			{/* Simple Header */}
-			<div className="bg-[#daa520] shadow-md p-6 border-b-4 border-[#b8860b]">
+			<div className="bg-white shadow-md p-6 border-b-2 border-gray-300">
 				<div className="max-w-7xl mx-auto">
 					<h1 className="text-4xl font-bold text-gray-900 mb-4 text-center">
 						Emoji Garden
@@ -369,7 +369,7 @@ export function EmojiCanvas() {
 						>
 							{wsConnected ? "● Connected" : "● Disconnected"}
 						</div>
-						<div className="text-sm text-gray-800 bg-white px-3 py-2 rounded">
+						<div className="text-sm text-gray-800 bg-gray-100 px-3 py-2 rounded">
 							User ID: {userId.slice(0, 8)}...
 						</div>
 					</div>
@@ -413,32 +413,31 @@ export function EmojiCanvas() {
 				</div>
 			</div>
 
-			{/* Canvas */}
-			<div className="flex-1 overflow-auto flex items-center justify-center p-8">
-				<div className="bg-white rounded-lg shadow-2xl p-2">
+			{/* Canvas Container - Centered, not scrollable */}
+			<div className="flex-1 flex items-center justify-center p-8">
+				<div className="bg-white rounded-lg shadow-2xl p-4">
 					<canvas
 						ref={canvasRef}
-						width={CANVAS_SIZE}
-						height={CANVAS_SIZE}
+						width={CANVAS_DISPLAY_SIZE}
+						height={CANVAS_DISPLAY_SIZE}
 						onClick={handleCanvasClick}
-						className="border-4 border-gray-800 cursor-crosshair rounded"
+						className="border-4 border-gray-800 cursor-crosshair"
 						style={{
-							width: "800px",
-							height: "800px",
-							imageRendering: "pixelated",
+							width: "1000px",
+							height: "1000px",
 						}}
 					/>
 				</div>
 			</div>
 
 			{/* Footer */}
-			<div className="bg-[#daa520] border-t-4 border-[#b8860b] p-4 text-center">
+			<div className="bg-white border-t-2 border-gray-300 p-4 text-center">
 				<p className="text-gray-900 font-medium">
-					Click on the canvas to place an emoji • 5-minute cooldown between
+					Click on any cell to place an emoji • 5-minute cooldown between
 					placements
 				</p>
 				<p className="text-gray-800 text-sm mt-1">
-					Canvas: 1000x1000 grid (each cell is 1 pixel)
+					Canvas: 1000x1000 pixels (1:1 grid)
 				</p>
 			</div>
 		</div>

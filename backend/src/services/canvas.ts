@@ -2,7 +2,7 @@ import { getRedis } from "../redis/client";
 
 const CANVAS_KEY = "canvas:emoji";
 const CANVAS_SIZE = 1000;
-const COOLDOWN_DURATION = 5 * 60; // 5 minutes in seconds
+const COOLDOWN_DURATION = 10; // seconds
 const COOLDOWN_PREFIX = "cooldown:";
 
 export interface Pixel {
@@ -58,7 +58,6 @@ export async function placeEmoji(
 		if (remainingMs > 0) {
 			return {
 				success: false,
-				error: `Cooldown active. Try again in ${Math.ceil(remainingMs / 1000)}s`,
 			};
 		}
 	}

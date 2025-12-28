@@ -5,20 +5,20 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "dev:backend": "tsx watch backend/src/server.ts",
-    "dev:full": "concurrently \"npm run dev\" \"npm run dev:backend\"",
+    "dev:full": "concurrently \"pnpm run dev\" \"pnpm run dev:backend\"",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "format": "biome format",
     "lint": "biome lint",
     "check": "biome check && tsc --noEmit && tsc --noEmit -p backend/tsconfig.json",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "pnpm run build && wrangler deploy",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.13.8",
-    "@fastify/cors": "^8.4.2",
+    "@fastify/cors": "^11.2.0",
     "@fastify/websocket": "^11.2.0",
     "@tailwindcss/vite": "^4.0.6",
     "@tanstack/react-devtools": "^0.7.0",
@@ -34,7 +34,7 @@
     "@trpc/tanstack-react-query": "^11.4.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "fastify": "^4.25.2",
+    "fastify": "^5.0.0",
     "lucide-react": "^0.561.0",
     "nanoid": "^4.0.2",
     "react": "^19.2.0",
@@ -65,6 +65,6 @@
     "vite": "^7.1.7",
     "vitest": "^3.0.5",
     "web-vitals": "^5.1.0",
-    "wrangler": "^4.40.3"
+    "wrangler": "^4.54.0"
   }
 }
