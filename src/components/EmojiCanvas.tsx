@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 
-const PIXEL_SIZE = 20;
-const CANVAS_SIZE = 1000;
+const CANVAS_SIZE = 1000; // 1000x1000 grid
 const COOLDOWN_SECONDS = 300;
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
 
 interface CanvasState {
 	canvasSize: number;
@@ -41,28 +41,27 @@ export function EmojiCanvas() {
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 
-		// Clear canvas
+		// Clear canvas with white background
 		ctx.fillStyle = "#ffffff";
 		ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-		// Draw grid
+		// Draw subtle grid lines every 100 cells
 		ctx.strokeStyle = "#e0e0e0";
 		ctx.lineWidth = 1;
 		for (let i = 0; i <= CANVAS_SIZE; i += 100) {
-			const pos = (i / CANVAS_SIZE) * canvas.width;
 			ctx.beginPath();
-			ctx.moveTo(pos, 0);
-			ctx.lineTo(pos, canvas.height);
+			ctx.moveTo(i, 0);
+			ctx.lineTo(i, canvas.height);
 			ctx.stroke();
 
 			ctx.beginPath();
-			ctx.moveTo(0, pos);
-			ctx.lineTo(canvas.width, pos);
+			ctx.moveTo(0, i);
+			ctx.lineTo(canvas.width, i);
 			ctx.stroke();
 		}
 	}, []);
 
-	// Draw pixels
+	// Draw pixels (emojis)
 	const drawPixels = useCallback(() => {
 		drawBackground();
 
@@ -72,14 +71,16 @@ export function EmojiCanvas() {
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 
-		ctx.font = `${Math.floor((canvas.width / CANVAS_SIZE) * 16)}px Arial`;
+		// Draw emojis - each emoji occupies 1 cell (1px)
+		// We'll scale the font to be visible
+		ctx.font = "10px Arial";
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+
 		for (const [key, emoji] of pixelsRef.current.entries()) {
 			const [x, y] = key.split(":").map(Number);
-			const canvasX = (x / CANVAS_SIZE) * canvas.width;
-			const canvasY = (y / CANVAS_SIZE) * canvas.height;
-			const size = (canvas.width / CANVAS_SIZE) * PIXEL_SIZE;
-
-			ctx.fillText(emoji, canvasX + size / 4, canvasY + size / 1.5);
+			// Draw emoji at the exact pixel position
+			ctx.fillText(emoji, x + 0.5, y + 0.5);
 		}
 	}, [drawBackground]);
 
@@ -106,8 +107,10 @@ export function EmojiCanvas() {
 	const setupWebSocket = useCallback(
 		(uid: string) => {
 			const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-			const wsUrl = `${protocol}//${window.location.host}/ws?userId=${encodeURIComponent(uid)}`;
+			// Connect to backend on port 3001
+			const wsUrl = `${protocol}//localhost:3001/ws?userId=${encodeURIComponent(uid)}`;
 
+			console.log("Connecting to WebSocket:", wsUrl);
 			const ws = new WebSocket(wsUrl);
 
 			ws.onopen = () => {
@@ -125,6 +128,7 @@ export function EmojiCanvas() {
 							y: number;
 							emoji: string;
 						};
+						console.log("Received emoji placement:", x, y, emoji);
 						pixelsRef.current.set(`${x}:${y}`, emoji);
 						drawPixels();
 					}
@@ -151,51 +155,51 @@ export function EmojiCanvas() {
 	// Place emoji async function
 	const placeEmojiAsync = useCallback(
 		async (x: number, y: number) => {
-			if (!userId) return;
+			if (!userId) {
+				console.error("No user ID");
+				return;
+			}
+
+			console.log("Placing emoji at:", x, y, selectedEmoji);
 
 			try {
-				const response = await fetch("/api/trpc/canvas.placeEmoji", {
+				const response = await fetch(`${API_URL}/api/trpc/canvas.placeEmoji`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
-						0: {
-							x,
-							y,
-							emoji: selectedEmoji,
-							userId,
-						},
+						x,
+						y,
+						emoji: selectedEmoji,
+						userId,
 					}),
 				});
-				const result = await response.json();
 
-				// tRPC wraps responses in an array
-				const typedResult = (result as unknown[])[0] as PlaceEmojiResponse;
-				if (typedResult.success && typedResult.pixel) {
+				if (!response.ok) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+
+				const result = (await response.json()) as PlaceEmojiResponse;
+				console.log("Place emoji response:", result);
+
+				if (result.success && result.pixel) {
 					pixelsRef.current.set(
-						`${typedResult.pixel.x}:${typedResult.pixel.y}`,
-						typedResult.pixel.emoji,
+						`${result.pixel.x}:${result.pixel.y}`,
+						result.pixel.emoji,
 					);
 					drawPixels();
 
 					// Set cooldown
 					setCooldownTime(COOLDOWN_SECONDS);
 					startCooldownTimer();
-
-					// Broadcast to other clients
-					if (wsRef.current?.readyState === WebSocket.OPEN) {
-						wsRef.current.send(
-							JSON.stringify({
-								type: "emoji-placed",
-								data: typedResult.pixel,
-							}),
-						);
-					}
 					setError("");
-				} else if (typedResult.error) {
-					setError(typedResult.error);
+				} else if (result.error) {
+					setError(result.error);
+					console.error("Placement error:", result.error);
 				}
 			} catch (err) {
-				setError((err as Error).message);
+				const errorMsg = (err as Error).message;
+				setError(errorMsg);
+				console.error("Failed to place emoji:", err);
 			}
 		},
 		[userId, selectedEmoji, drawPixels, startCooldownTimer],
@@ -208,22 +212,28 @@ export function EmojiCanvas() {
 			setupRef.current = true;
 
 			try {
-				const response = await fetch("/api/trpc/canvas.generateUserId", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({}),
-				});
-				const result = await response.json();
+				console.log("Generating user ID...");
+				const response = await fetch(
+					`${API_URL}/api/trpc/canvas.generateUserId`,
+					{
+						method: "GET",
+					},
+				);
 
-				// tRPC wraps responses in an array
-				const data = (result as unknown[])[0] as { userId: string };
-				if (data?.userId) {
-					setUserId(data.userId);
-					setupWebSocket(data.userId);
+				if (!response.ok) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+
+				const result = (await response.json()) as { userId: string };
+				console.log("User ID response:", result);
+
+				if (result?.userId) {
+					setUserId(result.userId);
+					setupWebSocket(result.userId);
 				}
 			} catch (err) {
 				console.error("Failed to generate user ID:", err);
-				setError("Failed to connect");
+				setError("Failed to connect to backend");
 			} finally {
 				setIsLoading(false);
 			}
@@ -238,22 +248,20 @@ export function EmojiCanvas() {
 			if (isLoading) return;
 
 			try {
-				const response = await fetch("/api/trpc/canvas.getState", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({}),
+				console.log("Loading canvas state...");
+				const response = await fetch(`${API_URL}/api/trpc/canvas.getState`, {
+					method: "GET",
 				});
-				const result = await response.json();
 
-				// tRPC wraps responses in an array
-				const canvasData = (result as unknown[])[0] as CanvasState;
+				if (!response.ok) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+
+				const canvasData = (await response.json()) as CanvasState;
+				console.log("Canvas state loaded:", canvasData);
+
 				if (canvasData?.pixels) {
-					pixelsRef.current = new Map(
-						Object.entries(canvasData.pixels).map(([key, emoji]) => [
-							key,
-							emoji,
-						]),
-					);
+					pixelsRef.current = new Map(Object.entries(canvasData.pixels));
 					drawPixels();
 				}
 			} catch (err) {
@@ -273,9 +281,20 @@ export function EmojiCanvas() {
 	// Handle canvas click
 	const handleCanvasClick = useCallback(
 		(e: React.MouseEvent<HTMLCanvasElement>) => {
-			if (!canvasRef.current || !userId || cooldownTime > 0) return;
+			if (!canvasRef.current || !userId) {
+				console.log("Cannot place: no canvas or user ID");
+				return;
+			}
+
+			if (cooldownTime > 0) {
+				setError(
+					`Cooldown active. Wait ${Math.floor(cooldownTime / 60)}:${(cooldownTime % 60).toString().padStart(2, "0")}`,
+				);
+				return;
+			}
 
 			const rect = canvasRef.current.getBoundingClientRect();
+			// Calculate exact pixel position in the 1000x1000 grid
 			const x = Math.floor(
 				((e.clientX - rect.left) / rect.width) * CANVAS_SIZE,
 			);
@@ -283,7 +302,12 @@ export function EmojiCanvas() {
 				((e.clientY - rect.top) / rect.height) * CANVAS_SIZE,
 			);
 
-			if (x < 0 || x >= CANVAS_SIZE || y < 0 || y >= CANVAS_SIZE) return;
+			console.log("Canvas clicked at:", x, y);
+
+			if (x < 0 || x >= CANVAS_SIZE || y < 0 || y >= CANVAS_SIZE) {
+				console.log("Click out of bounds");
+				return;
+			}
 
 			placeEmojiAsync(x, y);
 		},
@@ -319,51 +343,56 @@ export function EmojiCanvas() {
 
 	if (isLoading) {
 		return (
-			<div className="w-full h-screen flex items-center justify-center bg-gray-50">
-				<div className="text-xl text-gray-600">Loading...</div>
+			<div className="w-full h-screen flex items-center justify-center bg-[#f0e68c]">
+				<div className="text-xl text-gray-800">Loading...</div>
 			</div>
 		);
 	}
 
 	return (
-		<div className="w-full h-screen flex flex-col bg-gray-50">
-			{/* Header */}
-			<div className="bg-white shadow p-4 border-b">
+		<div className="w-full h-screen flex flex-col bg-[#f0e68c]">
+			{/* Simple Header */}
+			<div className="bg-[#daa520] shadow-md p-6 border-b-4 border-[#b8860b]">
 				<div className="max-w-7xl mx-auto">
-					<h1 className="text-3xl font-bold text-gray-800 mb-4">
-						🎨 Emoji Garden
+					<h1 className="text-4xl font-bold text-gray-900 mb-4 text-center">
+						Emoji Garden
 					</h1>
 
 					{/* Status */}
-					<div className="flex items-center gap-4 mb-4">
+					<div className="flex items-center justify-center gap-4 mb-4 flex-wrap">
 						<div
-							className={`px-3 py-1 rounded-full text-sm font-medium ${
+							className={`px-4 py-2 rounded-full text-sm font-medium ${
 								wsConnected
-									? "bg-green-100 text-green-800"
-									: "bg-red-100 text-red-800"
+									? "bg-green-500 text-white"
+									: "bg-red-500 text-white"
 							}`}
 						>
 							{wsConnected ? "● Connected" : "● Disconnected"}
 						</div>
-						<div className="text-sm text-gray-600">
+						<div className="text-sm text-gray-800 bg-white px-3 py-2 rounded">
 							User ID: {userId.slice(0, 8)}...
 						</div>
-						{error && <div className="text-sm text-red-600">{error}</div>}
 					</div>
 
+					{error && (
+						<div className="text-center text-red-700 bg-red-100 px-4 py-2 rounded mb-4">
+							{error}
+						</div>
+					)}
+
 					{/* Emoji Picker */}
-					<div className="flex items-center gap-4 flex-wrap">
-						<span className="text-gray-700 font-medium">Select Emoji:</span>
-						<div className="flex gap-2">
+					<div className="flex items-center justify-center gap-4 flex-wrap">
+						<span className="text-gray-900 font-semibold">Select Emoji:</span>
+						<div className="flex gap-2 flex-wrap justify-center">
 							{emojis.map((emoji) => (
 								<button
 									key={emoji}
 									type="button"
 									onClick={() => setSelectedEmoji(emoji)}
-									className={`text-2xl px-3 py-2 rounded transition-all ${
+									className={`text-3xl px-4 py-3 rounded-lg transition-all ${
 										selectedEmoji === emoji
-											? "bg-blue-500 scale-110"
-											: "bg-gray-200 hover:bg-gray-300"
+											? "bg-blue-500 scale-110 shadow-lg"
+											: "bg-white hover:bg-gray-100 hover:scale-105"
 									}`}
 								>
 									{emoji}
@@ -373,9 +402,11 @@ export function EmojiCanvas() {
 
 						{/* Cooldown Display */}
 						{cooldownTime > 0 && (
-							<div className="ml-auto text-red-600 font-bold">
-								Cooldown: {Math.floor(cooldownTime / 60)}:
-								{(cooldownTime % 60).toString().padStart(2, "0")}
+							<div className="w-full text-center mt-2">
+								<div className="inline-block bg-red-500 text-white font-bold px-6 py-3 rounded-lg text-lg">
+									Cooldown: {Math.floor(cooldownTime / 60)}:
+									{(cooldownTime % 60).toString().padStart(2, "0")}
+								</div>
 							</div>
 						)}
 					</div>
@@ -383,22 +414,32 @@ export function EmojiCanvas() {
 			</div>
 
 			{/* Canvas */}
-			<div className="flex-1 overflow-auto flex items-center justify-center p-4">
-				<div className="bg-white rounded-lg shadow-lg">
+			<div className="flex-1 overflow-auto flex items-center justify-center p-8">
+				<div className="bg-white rounded-lg shadow-2xl p-2">
 					<canvas
 						ref={canvasRef}
-						width={600}
-						height={600}
+						width={CANVAS_SIZE}
+						height={CANVAS_SIZE}
 						onClick={handleCanvasClick}
-						className="border-2 border-gray-300 cursor-crosshair rounded"
+						className="border-4 border-gray-800 cursor-crosshair rounded"
+						style={{
+							width: "800px",
+							height: "800px",
+							imageRendering: "pixelated",
+						}}
 					/>
 				</div>
 			</div>
 
 			{/* Footer */}
-			<div className="bg-white border-t p-4 text-center text-sm text-gray-600">
-				Click on the canvas to place emoji. 5-minute cooldown between
-				placements.
+			<div className="bg-[#daa520] border-t-4 border-[#b8860b] p-4 text-center">
+				<p className="text-gray-900 font-medium">
+					Click on the canvas to place an emoji • 5-minute cooldown between
+					placements
+				</p>
+				<p className="text-gray-800 text-sm mt-1">
+					Canvas: 1000x1000 grid (each cell is 1 pixel)
+				</p>
 			</div>
 		</div>
 	);
