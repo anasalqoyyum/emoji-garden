@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: emoji-garden-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - emoji-garden
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: emoji-garden-backend
+    ports:
+      - '3001:3001'
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=development
+      - PORT=3001
+    depends_on:
+      - redis
+    volumes:
+      - ./backend/src:/app/backend/src
+      - ./src:/app/src
+    networks:
+      - emoji-garden
+    command: npm run dev:backend
+
+volumes:
+  redis-data:
+
+networks:
+  emoji-garden:
+    driver: bridge
