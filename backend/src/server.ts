@@ -1,7 +1,6 @@
 import Fastify from "fastify";
 import fastifyWebsocket from "@fastify/websocket";
 import fastifyCors from "@fastify/cors";
-import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { initRedis, closeRedis } from "./redis/client";
 import { initializeCanvas } from "./services/canvas";
 import { trpcRouter } from "./trpc/router";
@@ -30,14 +29,48 @@ async function startServer() {
 
 	await fastify.register(fastifyWebsocket);
 
-	// tRPC endpoint
-	fastify.post("/api/trpc/:path", async (request) => {
-		return fetchRequestHandler({
-			req: request as unknown as Request,
-			router: trpcRouter,
-			endpoint: "/api/trpc",
-			createContext: () => ({}),
-		});
+	// tRPC endpoint - handle both GET and POST
+	fastify.post("/api/trpc/:path", async (request, reply) => {
+		// Parse the path to get the procedure name
+		const path = (request.params as Record<string, string>).path;
+		const input =
+			request.method === "POST" ? (request.body as unknown) : request.query;
+
+		// Call the tRPC router directly
+		try {
+			const caller = trpcRouter.createCaller({});
+			const [namespace, procedure] = path.split(".");
+
+			if (namespace === "canvas" && procedure) {
+				const result = await (caller as any)[namespace][procedure](input);
+				return result;
+			}
+
+			return reply.status(400).send({ error: "Invalid procedure" });
+		} catch (error) {
+			fastify.log.error(error);
+			return reply.status(400).send({ error: (error as Error).message });
+		}
+	});
+
+	fastify.get("/api/trpc/:path", async (request, reply) => {
+		const path = (request.params as Record<string, string>).path;
+		const input = request.query;
+
+		try {
+			const caller = trpcRouter.createCaller({});
+			const [namespace, procedure] = path.split(".");
+
+			if (namespace === "canvas" && procedure) {
+				const result = await (caller as any)[namespace][procedure](input);
+				return result;
+			}
+
+			return reply.status(400).send({ error: "Invalid procedure" });
+		} catch (error) {
+			fastify.log.error(error);
+			return reply.status(400).send({ error: (error as Error).message });
+		}
 	});
 
 	// WebSocket endpoint

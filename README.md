@@ -1,310 +1,387 @@
-Welcome to your new TanStack app! 
+# 🎨 Emoji Garden
 
-# Getting Started
+A multiplayer real-time emoji canvas application built with React, Fastify, Redis, and WebSocket. Similar to r/place but with emoji!
 
-To run this application:
+## 🌟 Features
+
+- **Real-time Multiplayer**: Place emojis simultaneously with others using WebSocket
+- **1000x1000 Canvas**: Large creative canvas for collaborative art
+- **Rate Limiting**: 5-minute cooldown per user to prevent spam
+- **Persistent State**: Canvas state stored in Redis
+- **Type-Safe API**: Full TypeScript + tRPC for type-safe RPC calls
+- **Responsive UI**: Built with React and Tailwind CSS
+- **Docker Support**: Easy local development with Docker Compose
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Node.js 24+
+- pnpm (or npm/yarn)
+- Docker & Docker Compose (optional, for Redis)
+
+### Installation
 
 ```bash
+# Install dependencies
 pnpm install
-pnpm start
+
+# Start Redis in Docker (recommended)
+npm run docker:up
+
+# In one terminal: Start backend
+npm run dev:backend
+
+# In another terminal: Start frontend
+npm run dev
+
+# Access the app at http://localhost:3000
 ```
 
-# Building For Production
-
-To build this application for production:
+### Alternative: Run Everything Together
 
 ```bash
-pnpm build
+# Terminal 1: Start Redis
+npm run docker:up
+
+# Terminal 2: Start both frontend and backend
+npm run dev:full
 ```
 
-## Testing
-
-This project uses [Vitest](https://vitest.dev/) for testing. You can run the tests with:
+## 📋 Available Scripts
 
 ```bash
-pnpm test
+# Development
+npm run dev                 # Start frontend (Vite)
+npm run dev:backend        # Start backend (Fastify)
+npm run dev:full           # Run both frontend and backend
+
+# Infrastructure
+npm run docker:up          # Start Redis in Docker
+npm run docker:down        # Stop Redis container
+
+# Code Quality
+npm run check              # Run type checking and formatting
+npm run lint               # Lint code with Biome
+npm run format             # Format code with Biome
+npm run build              # Build frontend for production
+
+# Testing
+npm run test               # Run tests with Vitest
 ```
 
-## Styling
+## 🏗️ Project Structure
 
-This project uses [Tailwind CSS](https://tailwindcss.com/) for styling.
+```
+emoji-garden/
+├── backend/
+│   ├── src/
+│   │   ├── server.ts                 # Fastify HTTP + WebSocket server
+│   │   ├── redis/
+│   │   │   └── client.ts             # Redis connection management
+│   │   ├── services/
+│   │   │   └── canvas.ts             # Canvas business logic
+│   │   ├── trpc/
+│   │   │   ├── init.ts               # tRPC initialization
+│   │   │   └── router.ts             # tRPC endpoints
+│   │   └── websocket/
+│   │       └── manager.ts            # WebSocket client management
+│   ├── Dockerfile
+│   └── tsconfig.json
+├── src/
+│   ├── components/
+│   │   ├── EmojiCanvas.tsx           # Main canvas component
+│   │   └── Header.tsx
+│   ├── integrations/
+│   │   └── trpc/
+│   │       ├── client.ts
+│   │       ├── init.ts
+│   │       ├── react.ts
+│   │       └── router.ts
+│   ├── routes/
+│   │   └── index.tsx
+│   └── styles.css
+├── docker-compose.yml
+├── package.json
+└── README.md
+```
 
+## 🎮 How to Use
 
-## Linting & Formatting
+1. **Open the App**: Navigate to http://localhost:3000
+2. **Pick an Emoji**: Select from 12 available emojis (😀😂❤️👍🎉🔥✨🚀🌟💯🎨🌈)
+3. **Click Canvas**: Click anywhere on the 1000x1000 canvas to place your emoji
+4. **Wait for Cooldown**: After placing, you'll see a 5-minute countdown timer
+5. **See Others**: Watch other users place emojis in real-time via WebSocket
 
-This project uses [Biome](https://biomejs.dev/) for linting and formatting. The following scripts are available:
+## 🔌 API Endpoints
 
+### tRPC Endpoints
 
+All endpoints are accessed at `/api/trpc/:path`
+
+#### `canvas.generateUserId` (GET)
+Generate a unique user ID
 ```bash
-pnpm lint
-pnpm format
-pnpm check
+curl "http://localhost:3001/api/trpc/canvas.generateUserId"
+# Response: { userId: "unique-nanoid" }
 ```
 
-
-## Shadcn
-
-Add components using the latest version of [Shadcn](https://ui.shadcn.com/).
-
+#### `canvas.getState` (GET)
+Get full canvas state
 ```bash
-pnpm dlx shadcn@latest add button
+curl "http://localhost:3001/api/trpc/canvas.getState"
+# Response: { canvasSize: 1000, pixels: { "x:y": "emoji", ... } }
 ```
 
-
-
-## Routing
-This project uses [TanStack Router](https://tanstack.com/router). The initial setup is a file based router. Which means that the routes are managed as files in `src/routes`.
-
-### Adding A Route
-
-To add a new route to your application just add another a new file in the `./src/routes` directory.
-
-TanStack will automatically generate the content of the route file for you.
-
-Now that you have two routes you can use a `Link` component to navigate between them.
-
-### Adding Links
-
-To use SPA (Single Page Application) navigation you will need to import the `Link` component from `@tanstack/react-router`.
-
-```tsx
-import { Link } from "@tanstack/react-router";
-```
-
-Then anywhere in your JSX you can use it like so:
-
-```tsx
-<Link to="/about">About</Link>
-```
-
-This will create a link that will navigate to the `/about` route.
-
-More information on the `Link` component can be found in the [Link documentation](https://tanstack.com/router/v1/docs/framework/react/api/router/linkComponent).
-
-### Using A Layout
-
-In the File Based Routing setup the layout is located in `src/routes/__root.tsx`. Anything you add to the root route will appear in all the routes. The route content will appear in the JSX where you use the `<Outlet />` component.
-
-Here is an example layout that includes a header:
-
-```tsx
-import { Outlet, createRootRoute } from '@tanstack/react-router'
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
-
-import { Link } from "@tanstack/react-router";
-
-export const Route = createRootRoute({
-  component: () => (
-    <>
-      <header>
-        <nav>
-          <Link to="/">Home</Link>
-          <Link to="/about">About</Link>
-        </nav>
-      </header>
-      <Outlet />
-      <TanStackRouterDevtools />
-    </>
-  ),
-})
-```
-
-The `<TanStackRouterDevtools />` component is not required so you can remove it if you don't want it in your layout.
-
-More information on layouts can be found in the [Layouts documentation](https://tanstack.com/router/latest/docs/framework/react/guide/routing-concepts#layouts).
-
-
-## Data Fetching
-
-There are multiple ways to fetch data in your application. You can use TanStack Query to fetch data from a server. But you can also use the `loader` functionality built into TanStack Router to load the data for a route before it's rendered.
-
-For example:
-
-```tsx
-const peopleRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/people",
-  loader: async () => {
-    const response = await fetch("https://swapi.dev/api/people");
-    return response.json() as Promise<{
-      results: {
-        name: string;
-      }[];
-    }>;
-  },
-  component: () => {
-    const data = peopleRoute.useLoaderData();
-    return (
-      <ul>
-        {data.results.map((person) => (
-          <li key={person.name}>{person.name}</li>
-        ))}
-      </ul>
-    );
-  },
-});
-```
-
-Loaders simplify your data fetching logic dramatically. Check out more information in the [Loader documentation](https://tanstack.com/router/latest/docs/framework/react/guide/data-loading#loader-parameters).
-
-### React-Query
-
-React-Query is an excellent addition or alternative to route loading and integrating it into you application is a breeze.
-
-First add your dependencies:
-
+#### `canvas.placeEmoji` (POST)
+Place emoji on canvas
 ```bash
-pnpm add @tanstack/react-query @tanstack/react-query-devtools
+curl -X POST "http://localhost:3001/api/trpc/canvas.placeEmoji" \
+  -H "Content-Type: application/json" \
+  -d '{"x": 50, "y": 50, "emoji": "😀", "userId": "user-id"}'
+# Response: { success: true, pixel: { x: 50, y: 50, emoji: "😀", timestamp: 123456 } }
 ```
 
-Next we'll need to create a query client and provider. We recommend putting those in `main.tsx`.
-
-```tsx
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-
-// ...
-
-const queryClient = new QueryClient();
-
-// ...
-
-if (!rootElement.innerHTML) {
-  const root = ReactDOM.createRoot(rootElement);
-
-  root.render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
-}
-```
-
-You can also add TanStack Query Devtools to the root route (optional).
-
-```tsx
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-
-const rootRoute = createRootRoute({
-  component: () => (
-    <>
-      <Outlet />
-      <ReactQueryDevtools buttonPosition="top-right" />
-      <TanStackRouterDevtools />
-    </>
-  ),
-});
-```
-
-Now you can use `useQuery` to fetch your data.
-
-```tsx
-import { useQuery } from "@tanstack/react-query";
-
-import "./App.css";
-
-function App() {
-  const { data } = useQuery({
-    queryKey: ["people"],
-    queryFn: () =>
-      fetch("https://swapi.dev/api/people")
-        .then((res) => res.json())
-        .then((data) => data.results as { name: string }[]),
-    initialData: [],
-  });
-
-  return (
-    <div>
-      <ul>
-        {data.map((person) => (
-          <li key={person.name}>{person.name}</li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-export default App;
-```
-
-You can find out everything you need to know on how to use React-Query in the [React-Query documentation](https://tanstack.com/query/latest/docs/framework/react/overview).
-
-## State Management
-
-Another common requirement for React applications is state management. There are many options for state management in React. TanStack Store provides a great starting point for your project.
-
-First you need to add TanStack Store as a dependency:
-
+#### `canvas.clearCanvas` (POST)
+Clear entire canvas (admin function)
 ```bash
-pnpm add @tanstack/store
+curl -X POST "http://localhost:3001/api/trpc/canvas.clearCanvas" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+# Response: { success: true }
 ```
 
-Now let's create a simple counter in the `src/App.tsx` file as a demonstration.
+### WebSocket
 
-```tsx
-import { useStore } from "@tanstack/react-store";
-import { Store } from "@tanstack/store";
-import "./App.css";
+Connect to `/ws?userId={uuid}` for real-time updates
 
-const countStore = new Store(0);
+```javascript
+const ws = new WebSocket(`ws://localhost:3001/ws?userId=${userId}`);
 
-function App() {
-  const count = useStore(countStore);
-  return (
-    <div>
-      <button onClick={() => countStore.setState((n) => n + 1)}>
-        Increment - {count}
-      </button>
-    </div>
-  );
-}
-
-export default App;
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  if (message.type === 'emoji-placed') {
+    const { x, y, emoji, timestamp } = message.data;
+    // Update canvas
+  }
+};
 ```
 
-One of the many nice features of TanStack Store is the ability to derive state from other state. That derived state will update when the base state updates.
+## 🛠️ Technology Stack
 
-Let's check this out by doubling the count using derived state.
+### Frontend
+- **Framework**: React 19 with TanStack Start
+- **State Management**: TanStack Query (React Query)
+- **API Client**: tRPC with superjson
+- **Styling**: Tailwind CSS
+- **Build Tool**: Vite
+- **Language**: TypeScript
 
-```tsx
-import { useStore } from "@tanstack/react-store";
-import { Store, Derived } from "@tanstack/store";
-import "./App.css";
+### Backend
+- **Runtime**: Node.js 24
+- **HTTP Server**: Fastify 5.x
+- **RPC**: tRPC 11.x
+- **Real-time**: WebSocket (ws library)
+- **Database**: Redis (in-memory key-value store)
+- **Validation**: Zod
+- **Language**: TypeScript
 
-const countStore = new Store(0);
+### Infrastructure
+- **Containerization**: Docker
+- **Orchestration**: Docker Compose
+- **Code Quality**: Biome (formatting & linting)
 
-const doubledStore = new Derived({
-  fn: () => countStore.state * 2,
-  deps: [countStore],
-});
-doubledStore.mount();
+## 📊 Data Model
 
-function App() {
-  const count = useStore(countStore);
-  const doubledCount = useStore(doubledStore);
+### Canvas Storage (Redis)
 
-  return (
-    <div>
-      <button onClick={() => countStore.setState((n) => n + 1)}>
-        Increment - {count}
-      </button>
-      <div>Doubled - {doubledCount}</div>
-    </div>
-  );
-}
+```
+HASH: canvas:emoji
+  Key: "x:y" (e.g., "50:100")
+  Value: emoji (e.g., "😀")
 
-export default App;
+Key: cooldown:{userId}
+  Value: timestamp
+  TTL: 300 seconds
 ```
 
-We use the `Derived` class to create a new store that is derived from another store. The `Derived` class has a `mount` method that will start the derived store updating.
+### Example
+```
+canvas:emoji:
+  "50:100" -> "😀"
+  "150:200" -> "😂"
+  "250:300" -> "❤️"
 
-Once we've created the derived store we can use it in the `App` component just like we would any other store using the `useStore` hook.
+cooldown:user123:
+  value: 1766911248171
+  ttl: 300s
+```
 
-You can find out everything you need to know on how to use TanStack Store in the [TanStack Store documentation](https://tanstack.com/store/latest).
+## 🔒 Security & Limitations
 
-# Demo files
+### Current Implementation
+- **No Authentication**: Uses UUID only (anonymous users)
+- **Server-side Rate Limiting**: 5-minute cooldown per user
+- **Input Validation**: Zod schema validation
+- **CORS**: Configured for localhost development
 
-Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
+### Future Security Enhancements
+- JWT-based authentication
+- User accounts with persistent history
+- IP-based rate limiting
+- Moderation system
+- Admin dashboard
 
-# Learn More
+## 📈 Performance
 
-You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
+### Canvas Specifications
+- **Size**: 1000x1000 pixels
+- **Max Pixels**: 1,000,000 (currently ~2 pixels with test data)
+- **Storage Size**: ~2KB per 1,000 emojis in Redis
+- **Concurrent Users**: Depends on server resources
+
+### Optimization Opportunities
+1. Canvas chunking for large grids
+2. Differential updates (only send changes)
+3. Message compression for WebSocket
+4. Database persistence (PostgreSQL)
+5. CDN for static assets
+6. Server clustering with load balancing
+
+## 🐛 Troubleshooting
+
+### Backend won't start
+```bash
+# Ensure Redis is running
+docker ps | grep redis
+
+# If not, start it
+npm run docker:up
+
+# Check if port 3001 is free
+lsof -i :3001
+```
+
+### Frontend can't connect to backend
+```bash
+# Verify backend is running on port 3001
+curl http://localhost:3001/health
+
+# Check browser console for WebSocket errors
+# Ensure VITE_API_URL is set correctly in .env.local
+```
+
+### Canvas not syncing in real-time
+```bash
+# Check WebSocket connection in browser DevTools
+# Verify backend is broadcasting messages
+# Check browser console for errors
+
+# Inspect Redis data
+docker exec emoji-garden-redis redis-cli
+> HGETALL canvas:emoji
+```
+
+### Type errors
+```bash
+# Run full type check
+npm run check
+
+# Fix formatting issues
+npx biome format --write .
+```
+
+## 🔧 Environment Variables
+
+Create `.env.local` file:
+
+```env
+# Frontend
+VITE_API_URL=http://localhost:3001
+
+# Backend
+REDIS_URL=redis://localhost:6379
+NODE_ENV=development
+PORT=3001
+```
+
+## 📚 Documentation
+
+- [PLAN.md](./PLAN.md) - Project planning and architecture
+- [IMPLEMENTATION.md](./IMPLEMENTATION.md) - Technical implementation details
+- [package.json](./package.json) - Dependencies and scripts
+
+## 🚢 Deployment
+
+### Docker Compose (Local)
+```bash
+npm run docker:up
+npm run dev:backend
+npm run dev
+```
+
+### Docker Image (Production)
+```bash
+# Build backend image
+docker build -t emoji-garden-backend ./backend
+
+# Run with Docker Compose
+docker-compose up -d
+```
+
+### Environment Variables for Production
+```env
+REDIS_URL=redis://production-redis-host:6379
+NODE_ENV=production
+PORT=3001
+VITE_API_URL=https://your-api-domain.com
+```
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Run `npm run check` to verify code quality
+5. Submit a pull request
+
+## 📝 License
+
+MIT
+
+## 🎯 Future Enhancements
+
+### Planned Features
+- [ ] User authentication (JWT)
+- [ ] Persistent database (PostgreSQL)
+- [ ] Canvas history/undo
+- [ ] Admin dashboard
+- [ ] Analytics and leaderboard
+- [ ] Mobile touch support
+- [ ] Sound effects and animations
+- [ ] Collaborative challenges
+- [ ] Canvas themes
+- [ ] Export as image
+
+### Architecture Improvements
+- [ ] Database persistence layer
+- [ ] Caching layer (Redis Cluster)
+- [ ] API rate limiting per IP
+- [ ] Load balancing
+- [ ] Kubernetes deployment
+- [ ] Monitoring and observability
+- [ ] Error tracking (Sentry)
+- [ ] Performance monitoring
+
+## 💬 Support
+
+For issues or questions:
+1. Check the [Troubleshooting](#-troubleshooting) section
+2. Review [IMPLEMENTATION.md](./IMPLEMENTATION.md) for technical details
+3. Open an issue on GitHub
+4. Check browser console and backend logs
+
+---
+
+Made with 🎨 and ❤️ using React, Node.js, and Redis
